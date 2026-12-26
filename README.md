@@ -5,6 +5,8 @@
 1. *Otaq qur → Otağı aç*, sonra Esc → *Dəvət linkini kopyala* və dostlarına göndər.
 2. Dostun linki açır, adını yazır, *Qoşul* basır.
 
+**Rejimlər:** *Macəra* (komanda, 7 ada), *Son Sifət* (rəqabət: rəqibini dənizə at, 3 raund udan qalib olur; host **B** ilə başladır), *Meydança* (sərbəst).
+
 Kompüter, klaviatura və siçan lazımdır (Chrome, Edge və ya Firefox). Host səhifəni bağlasa, oyun hamı üçün bitir.
 Oyunçular bir-birinə birbaşa (WebRTC) qoşulur; tanışlıq üçün ictimai PeerJS serveri istifadə olunur.
 

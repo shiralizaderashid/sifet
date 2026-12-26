@@ -38,23 +38,39 @@ p{margin:0;font-size:18px;max-width:34em;background:#f4ead2}
 </script>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":66430332,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = "index.pck", SIZE = {pck: 38520545, wasm: 39513091};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":66458624,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = "index.pck", SIZE = {pck: 38548143, wasm: 39513091};
 const msg = document.getElementById("msg"), fill = document.getElementById("fill");
 if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) document.getElementById("note").hidden = false;
 const fail = t => { msg.textContent = t; };
 let gotP = 0, gotW = 0, warmed = 0;
 const show = () => { const k = Math.min(1, (gotP + gotW) / (SIZE.pck + SIZE.wasm)); fill.style.width = k * 80 + warmed * 20 + "%"; msg.textContent = k < 1 ? "Yüklənir… " + Math.round(k * 100) + "%" : warmed < 1 ? "Qrafika hazırlanır… Bu, yalnız ilk dəfə çəkir." : "Hazırlanır…"; };
 async function pack() {
-  const r = await fetch(PACK + ".gz?v=4a442343c0"); if (!r.ok) throw new Error("pack " + r.status);
+  const r = await fetch(PACK + ".gz?v=204da83915"); if (!r.ok) throw new Error("pack " + r.status);
   const count = new TransformStream({transform(c, x) { gotP += c.byteLength; show(); x.enqueue(c); }});
   return new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
+// The engine asks the driver "scissor on? which framebuffer?" at the end of every frame. The answer is trivial, but waiting for it stalls the CPU
+// until the GPU process has caught up (~13 ms of an 18 ms frame). Here the two values are remembered instead of asked for.
+function nostall() {
+  const P = WebGL2RenderingContext.prototype, st = new WeakMap(), of = g => { let s = st.get(g); if (!s) st.set(g, s = {sc: false, fb: null}); return s; };
+  const en = P.enable, di = P.disable, bf = P.bindFramebuffer, df = P.deleteFramebuffer, gp = P.getParameter;
+  P.enable = function (c) { if (c === 3089) of(this).sc = true; en.call(this, c); };
+  P.disable = function (c) { if (c === 3089) of(this).sc = false; di.call(this, c); };
+  P.bindFramebuffer = function (t, f) { if (t !== 36008) of(this).fb = f; bf.call(this, t, f); };
+  P.deleteFramebuffer = function (f) { const s = of(this); if (f && s.fb === f) s.fb = null; df.call(this, f); };
+  P.getParameter = function (k) { return k === 3089 ? of(this).sc : k === 36006 ? of(this).fb : gp.call(this, k); };
+}
+nostall();
+// Canvas resolution = window size × pixel ratio × quality (set by the game). Capped near 1440p.
+window.__scale = 1;
+(() => { const d = Object.getOwnPropertyDescriptor(window, "devicePixelRatio"); if (!d || !d.get) return;
+  Object.defineProperty(window, "devicePixelRatio", {configurable: true, get: () => { const r = d.get.call(window); return Math.min(r, Math.max(.5, Math.sqrt(3.9e6 / (innerWidth * innerHeight)))) * window.__scale; }}); })();
 // First visit: the driver needs ~30 s to compile the shaders one by one in the middle of the game. Here all of them are compiled at once, in parallel,
 // inside the game's own WebGL context; when the engine later links the same sources it is handed the finished program (web/shaders.json, collected from real runs).
 async function warm() {
   const gl = document.getElementById("canvas").getContext("webgl2", {alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance"});
   const x = gl && gl.getExtension("KHR_parallel_shader_compile"); if (!x) return;
-  const r = await fetch("shaders.json.gz?v=8ec8e46670"); if (!r.ok) return;
+  const r = await fetch("shaders.json.gz?v=d36b4ccb0c"); if (!r.ok) return;
   const d = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json(), src = d.S.map(a => a.map(i => d.L[i]).join("\n")), sh = new Map(), ps = [], ready = new Map();
   const shader = (i, t) => { const k = i + ":" + t; if (!sh.has(k)) { const o = gl.createShader(t); gl.shaderSource(o, src[i]); gl.compileShader(o); sh.set(k, o); } return sh.get(k); };
   const key = (v, f, tf) => v + "\0" + f + "\0" + (tf ? tf[0].join() + tf[1] : "");
