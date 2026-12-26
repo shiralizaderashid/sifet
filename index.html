@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SİFƏT</title>
+<meta name="description" content="1–8 nəfərlik onlayn komediya-tapmaca oyunu. Brauzerdə oyna, quraşdırma yoxdur.">
+<meta property="og:title" content="SİFƏT"><meta property="og:description" content="Sifətləri yapışdır. Dostlarını dəyiş. Özünü tap.">
+<style>
+html,body{margin:0;height:100%;background:#efe3c8;overflow:hidden;font-family:system-ui,"Segoe UI",sans-serif;color:#1c2446}
+#canvas{display:block;outline:none;touch-action:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center;background:#f4ead2 repeating-linear-gradient(#0000 0 33px,#4c7ab838 33px 34px)}
+h1{margin:0;font-size:clamp(48px,12vw,96px);font-weight:900;letter-spacing:-2px;color:#fffaf0;background:#b51f35;padding:0 28px;transform:rotate(-2deg)}
+#bar{width:min(420px,80vw);height:16px;background:#1c244630;border-radius:3px;overflow:hidden}#fill{height:100%;width:0;background:#b51f35}
+p{margin:0;font-size:18px;max-width:34em;background:#f4ead2}
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Brauzerin bu oyunu dəstəkləmir.</canvas>
+<div id="load"><h1>SİFƏT</h1><div id="bar"><div id="fill"></div></div><p id="msg" role="status">Yüklənir…</p><p id="note" hidden>Oyun klaviatura və siçan üçündür. Kompüterdən aç.</p></div>
+<script>
+// A hidden tab gets no animation frames; the host's tab must keep running for its friends, so a worker takes over the clock.
+(() => {
+  const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), q = new Map(); let n = 1e9, w = null;
+  try { w = new Worker(URL.createObjectURL(new Blob(["setInterval(()=>postMessage(0),16)"], {type: "text/javascript"}))); } catch (e) { return; }
+  const flush = () => { const a = [...q.values()]; q.clear(); const t = performance.now(); for (const e of a) { caf(e.id); e.f(t); } };
+  window.requestAnimationFrame = f => { const k = ++n; const e = {f, id: 0}; q.set(k, e); e.id = raf(t => { if (q.delete(k)) f(t); }); return k; };
+  window.cancelAnimationFrame = k => { const e = q.get(k); if (e) { caf(e.id); q.delete(k); } };
+  w.onmessage = () => { if (document.hidden) flush(); };
+})();
+</script>
+<script>
+// Leaving the page says goodbye properly, so friends see it at once.
+(() => { const R = window.RTCPeerConnection, all = new Set(); if (!R) return; window.RTCPeerConnection = class extends R { constructor(...a) { super(...a); all.add(this); } close() { all.delete(this); super.close(); } }; addEventListener("pagehide", () => { for (const p of [...all]) p.close(); }); })();
+</script>
+<script src="index.js"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":66430332,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = "index.pck", SIZE = {pck: 38520545, wasm: 39513091};
+const msg = document.getElementById("msg"), fill = document.getElementById("fill");
+if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) document.getElementById("note").hidden = false;
+const fail = t => { msg.textContent = t; };
+let gotP = 0, gotW = 0, warmed = 0;
+const show = () => { const k = Math.min(1, (gotP + gotW) / (SIZE.pck + SIZE.wasm)); fill.style.width = k * 80 + warmed * 20 + "%"; msg.textContent = k < 1 ? "Yüklənir… " + Math.round(k * 100) + "%" : warmed < 1 ? "Qrafika hazırlanır… Bu, yalnız ilk dəfə çəkir." : "Hazırlanır…"; };
+async function pack() {
+  const r = await fetch(PACK + ".gz?v=4a442343c0"); if (!r.ok) throw new Error("pack " + r.status);
+  const count = new TransformStream({transform(c, x) { gotP += c.byteLength; show(); x.enqueue(c); }});
+  return new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+// First visit: the driver needs ~30 s to compile the shaders one by one in the middle of the game. Here all of them are compiled at once, in parallel,
+// inside the game's own WebGL context; when the engine later links the same sources it is handed the finished program (web/shaders.json, collected from real runs).
+async function warm() {
+  const gl = document.getElementById("canvas").getContext("webgl2", {alpha: false, depth: true, stencil: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance"});
+  const x = gl && gl.getExtension("KHR_parallel_shader_compile"); if (!x) return;
+  const r = await fetch("shaders.json.gz?v=8ec8e46670"); if (!r.ok) return;
+  const d = await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json(), src = d.S.map(a => a.map(i => d.L[i]).join("\n")), sh = new Map(), ps = [], ready = new Map();
+  const shader = (i, t) => { const k = i + ":" + t; if (!sh.has(k)) { const o = gl.createShader(t); gl.shaderSource(o, src[i]); gl.compileShader(o); sh.set(k, o); } return sh.get(k); };
+  const key = (v, f, tf) => v + "\0" + f + "\0" + (tf ? tf[0].join() + tf[1] : "");
+  for (const p of d.P) {
+    if (p.bi) continue;
+    const o = gl.createProgram(); gl.attachShader(o, shader(p.s[0], gl.VERTEX_SHADER)); gl.attachShader(o, shader(p.s[1], gl.FRAGMENT_SHADER));
+    if (p.tf) gl.transformFeedbackVaryings(o, p.tf[0], p.tf[1]);
+    gl.linkProgram(o); ps.push(o); ready.set(key(src[p.s[0]], src[p.s[1]], p.tf), o);
+  }
+  gl.flush(); const end = performance.now() + 45000;
+  for (;;) {
+    const left = ps.filter(o => !gl.getProgramParameter(o, x.COMPLETION_STATUS_KHR)).length; warmed = 1 - left / ps.length; show();
+    if (!left || performance.now() > end) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  const info = new WeakMap(), of = o => { let i = info.get(o); if (!i) info.set(o, i = {s: {}}); return i; }, wrap = (k, f) => { const o = gl[k].bind(gl); gl[k] = f(o); };
+  wrap("shaderSource", o => (h, t) => { of(h).src = t; o(h, t); });
+  wrap("attachShader", o => (p, h) => { of(p).s[gl.getShaderParameter(h, gl.SHADER_TYPE)] = of(h).src; o(p, h); });
+  wrap("bindAttribLocation", o => (p, ...a) => { of(p).own = true; o(p, ...a); });
+  wrap("transformFeedbackVaryings", o => (p, v, m) => { of(p).tf = [v, m]; o(p, v, m); });
+  wrap("linkProgram", o => p => { const i = of(p), k = key(i.s[gl.VERTEX_SHADER], i.s[gl.FRAGMENT_SHADER], i.tf), w = !i.own && ready.get(k); if (w && gl.getProgramParameter(w, gl.LINK_STATUS)) { ready.delete(k); p.warm = w; } else o(p); });
+  for (const k of ["useProgram", "deleteProgram", "isProgram", "validateProgram", "getProgramInfoLog", "getProgramParameter", "getActiveUniform", "getActiveUniforms", "getActiveAttrib", "getActiveUniformBlockName", "getActiveUniformBlockParameter", "getUniformBlockIndex", "getUniformIndices", "getUniformLocation", "getUniform", "getAttribLocation", "getFragDataLocation", "getTransformFeedbackVarying", "uniformBlockBinding"])
+    wrap(k, o => (p, ...a) => o(p && p.warm || p, ...a));
+}
+(async () => {
+  const miss = Engine.getMissingFeatures({threads: false});
+  if (miss.length || !window.DecompressionStream) return fail("Brauzerin köhnədir və ya WebGL 2 bağlıdır. Yeni Chrome, Edge və ya Firefox ilə aç.");
+  CONFIG.onProgress = c => { gotW = c; show(); };
+  const engine = new Engine(CONFIG);
+  try {
+    const [buf] = await Promise.all([pack(), engine.init("index"), warm().catch(e => console.warn(e)).then(() => { warmed = 1; show(); })]);
+    engine.preloadFile(buf, PACK); gotW = SIZE.wasm; show();
+    await engine.start({args: ["--main-pack", PACK].concat(CONFIG.args || [])});
+    document.getElementById("load").remove(); document.getElementById("canvas").focus();
+  } catch (e) { console.error(e); fail("Yükləmə alınmadı. Səhifəni yenilə."); }
+})();
+</script>
+</body>
+</html>
+
