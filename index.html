@@ -38,14 +38,14 @@ p{margin:0;font-size:18px;max-width:34em;background:#f4ead2}
 </script>
 <script src="index.js"></script>
 <script>
-const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":66458624,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = "index.pck", SIZE = {pck: 38548143, wasm: 39513091};
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":66459040,"index.wasm":39513091},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}, PACK = "index.pck", SIZE = {pck: 38548844, wasm: 39513091};
 const msg = document.getElementById("msg"), fill = document.getElementById("fill");
 if (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches) document.getElementById("note").hidden = false;
 const fail = t => { msg.textContent = t; };
 let gotP = 0, gotW = 0, warmed = 0;
 const show = () => { const k = Math.min(1, (gotP + gotW) / (SIZE.pck + SIZE.wasm)); fill.style.width = k * 80 + warmed * 20 + "%"; msg.textContent = k < 1 ? "Yüklənir… " + Math.round(k * 100) + "%" : warmed < 1 ? "Qrafika hazırlanır… Bu, yalnız ilk dəfə çəkir." : "Hazırlanır…"; };
 async function pack() {
-  const r = await fetch(PACK + ".gz?v=204da83915"); if (!r.ok) throw new Error("pack " + r.status);
+  const r = await fetch(PACK + ".gz?v=22c63efe20"); if (!r.ok) throw new Error("pack " + r.status);
   const count = new TransformStream({transform(c, x) { gotP += c.byteLength; show(); x.enqueue(c); }});
   return new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
@@ -61,6 +61,10 @@ function nostall() {
   P.getParameter = function (k) { return k === 3089 ? of(this).sc : k === 36006 ? of(this).fb : gp.call(this, k); };
 }
 nostall();
+// Relay (TURN) servers for friends whose network blocks direct connections; used only when the direct path fails. The key is visible to everybody by
+// design: free Metered plan, 500 MB a month, stops at the limit. Replace it at dashboard.metered.ca → TURN Server → Credentials ("sifet-web").
+window.__ice = ["turn:global.relay.metered.ca:80", "turn:global.relay.metered.ca:80?transport=tcp", "turn:global.relay.metered.ca:443", "turns:global.relay.metered.ca:443?transport=tcp"]
+  .map(urls => ({urls, username: "05e834bb7dee52376273a13d", credential: "eSBzJYVWGtIic3aE"}));
 // Canvas resolution = window size × pixel ratio × quality (set by the game). Capped near 1440p.
 window.__scale = 1;
 (() => { const d = Object.getOwnPropertyDescriptor(window, "devicePixelRatio"); if (!d || !d.get) return;
